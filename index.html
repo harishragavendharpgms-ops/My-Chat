@@ -3,235 +3,311 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Us 💕</title>
+  <title>Private Space</title>
   <style>
     :root {
-      --bg-outer: #0d0a10;
-      --bg-app: #141019;
-      --bg-chat: radial-gradient(circle at top right, #23162a 0%, #141019 55%, #110d15 100%);
-      --bg-glass: rgba(26, 20, 34, 0.82);
-      --border: rgba(255, 255, 255, 0.08);
-      --text-main: #f5eff7;
-      --text-muted: #9e8fa8;
-      --bubble-me: linear-gradient(135deg, #ff5e8e 0%, #d93870 100%);
+      --bg-base: #07060a;
+      --bg-surface: rgba(18, 16, 24, 0.72);
+      --bg-elevated: rgba(255, 255, 255, 0.05);
+      --border-hairline: rgba(255, 255, 255, 0.09);
+      --border-glow: rgba(244, 114, 182, 0.35);
+      --text-primary: #f8f7fa;
+      --text-secondary: #9893a6;
+      --bubble-me: linear-gradient(135deg, #d9467a 0%, #8c2452 100%);
       --bubble-me-text: #ffffff;
-      --bubble-them: #241d2e;
-      --bubble-them-text: #f3edf7;
-      --input-bg: #221b2b;
-      --accent: #ff5e8e;
-      --pill-bg: rgba(255, 255, 255, 0.07);
-      --shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+      --bubble-them: rgba(255, 255, 255, 0.065);
+      --bubble-them-text: #f3f1f7;
+      --accent: #e85d8e;
+      --orb-1: rgba(217, 70, 122, 0.18);
+      --orb-2: rgba(124, 58, 237, 0.14);
+      --shadow-soft: 0 20px 50px rgba(0, 0, 0, 0.6);
     }
 
     body.light {
-      --bg-outer: #f8eef2;
-      --bg-app: #fff9fb;
-      --bg-chat: radial-gradient(circle at top right, #ffe8f0 0%, #fff9fb 60%, #fdf2f6 100%);
-      --bg-glass: rgba(255, 250, 252, 0.85);
-      --border: rgba(217, 56, 112, 0.12);
-      --text-main: #2c1e26;
-      --text-muted: #8c6f7e;
-      --bubble-me: linear-gradient(135deg, #ff5e8e 0%, #e03b73 100%);
+      --bg-base: #f6f4f7;
+      --bg-surface: rgba(255, 255, 255, 0.78);
+      --bg-elevated: rgba(0, 0, 0, 0.04);
+      --border-hairline: rgba(0, 0, 0, 0.08);
+      --border-glow: rgba(217, 70, 122, 0.35);
+      --text-primary: #18141e;
+      --text-secondary: #716b7d;
+      --bubble-me: linear-gradient(135deg, #d9467a 0%, #a8285c 100%);
       --bubble-me-text: #ffffff;
-      --bubble-them: #ffffff;
-      --bubble-them-text: #2c1e26;
-      --input-bg: #f5e6ec;
-      --accent: #e03b73;
-      --pill-bg: rgba(224, 59, 115, 0.09);
-      --shadow: 0 8px 30px rgba(217, 56, 112, 0.12);
+      --bubble-them: rgba(255, 255, 255, 0.9);
+      --bubble-them-text: #18141e;
+      --accent: #c9386b;
+      --orb-1: rgba(244, 114, 182, 0.22);
+      --orb-2: rgba(167, 139, 250, 0.16);
+      --shadow-soft: 0 20px 50px rgba(24, 20, 30, 0.08);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: var(--bg-outer);
-      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-base);
+      color: var(--text-primary);
       height: 100dvh;
       display: flex;
       justify-content: center;
       overflow: hidden;
-      transition: background 0.3s ease, color 0.3s ease;
+      -webkit-font-smoothing: antialiased;
     }
 
     .app {
       width: 100%;
-      max-width: 540px;
+      max-width: 520px;
       height: 100%;
       display: flex;
       flex-direction: column;
-      background: var(--bg-app);
-      box-shadow: var(--shadow);
       position: relative;
       overflow: hidden;
+      background: var(--bg-base);
+      box-shadow: var(--shadow-soft);
     }
 
-    /* Header */
+    /* Subtle Ambient Aurora Background */
+    .ambient {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(75px);
+      opacity: 0.9;
+      animation: drift 16s ease-in-out infinite alternate;
+    }
+
+    .orb-1 { width: 320px; height: 320px; background: var(--orb-1); top: -90px; right: -80px; }
+    .orb-2 { width: 280px; height: 280px; background: var(--orb-2); bottom: -60px; left: -90px; animation-delay: -6s; }
+
+    @keyframes drift {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(24px, 30px) scale(1.08); }
+    }
+
+    /* Floating Glass Header */
     header {
-      background: var(--bg-glass);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      padding: 12px 16px;
+      position: relative;
+      z-index: 10;
+      margin: 12px 12px 0;
+      padding: 10px 14px;
+      border-radius: 20px;
+      background: var(--bg-surface);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--border-hairline);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
       display: flex;
       justify-content: space-between;
       align-items: center;
-      border-bottom: 1px solid var(--border);
-      z-index: 10;
     }
 
-    .header-left { display: flex; align-items: center; gap: 10px; }
+    .brand { display: flex; align-items: center; gap: 11px; }
 
-    .avatar {
+    .avatar-ring {
       width: 38px;
       height: 38px;
       border-radius: 50%;
+      padding: 2px;
       background: var(--bubble-me);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 18px;
-      box-shadow: 0 2px 10px rgba(255, 94, 142, 0.35);
     }
 
-    .header-info h1 { font-size: 15.5px; font-weight: 700; letter-spacing: 0.2px; }
-
-    .status {
-      font-size: 11.5px;
-      color: var(--text-muted);
+    .avatar-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: var(--bg-base);
       display: flex;
       align-items: center;
-      gap: 5px;
+      justify-content: center;
+      color: var(--accent);
+    }
+
+    .header-meta h1 {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.2px;
+    }
+
+    .live-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
       margin-top: 1px;
     }
 
-    .dot {
-      width: 7px;
-      height: 7px;
+    .live-dot {
+      width: 6px;
+      height: 6px;
       border-radius: 50%;
-      background: #3dd598;
-      box-shadow: 0 0 8px #3dd598;
-      animation: pulse 2s infinite;
+      background: #34d399;
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.8);
     }
 
-    @keyframes pulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.5; transform: scale(0.85); }
-    }
+    .header-actions { display: flex; align-items: center; gap: 6px; }
 
-    .header-actions { display: flex; align-items: center; gap: 8px; }
-
-    .icon-btn {
-      background: var(--pill-bg);
-      color: var(--text-main);
-      border: 1px solid var(--border);
-      height: 34px;
-      padding: 0 11px;
-      border-radius: 17px;
+    .ghost-btn {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border-hairline);
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
       cursor: pointer;
-      font-size: 13px;
       display: flex;
       align-items: center;
       justify-content: center;
+      transition: background 0.2s, transform 0.15s;
     }
+
+    .ghost-btn:active { transform: scale(0.92); }
 
     /* Setup / Login Screen */
     #setup {
+      position: relative;
+      z-index: 5;
       flex: 1;
       display: flex;
-      flex-direction: column;
       justify-content: center;
       align-items: center;
-      padding: 28px;
-      background: var(--bg-chat);
+      padding: 24px;
     }
 
     .setup-card {
       width: 100%;
-      max-width: 360px;
-      background: var(--bg-glass);
-      backdrop-filter: blur(16px);
-      border: 1px solid var(--border);
-      border-radius: 24px;
-      padding: 28px 22px;
+      max-width: 350px;
+      background: var(--bg-surface);
+      backdrop-filter: blur(28px);
+      -webkit-backdrop-filter: blur(28px);
+      border: 1px solid var(--border-hairline);
+      box-shadow: var(--shadow-soft), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      border-radius: 28px;
+      padding: 32px 24px;
       display: flex;
       flex-direction: column;
       gap: 14px;
-      box-shadow: var(--shadow);
-      text-align: center;
     }
 
-    .setup-heart { font-size: 38px; margin-bottom: 2px; }
-    .setup-card h2 { font-size: 21px; font-weight: 700; }
-    .setup-card p { font-size: 13px; color: var(--text-muted); margin-bottom: 6px; }
+    .setup-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 16px;
+      background: var(--bubble-me);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 4px;
+      box-shadow: 0 8px 24px rgba(217, 70, 122, 0.35);
+    }
+
+    .setup-card h2 {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.4px;
+    }
+
+    .setup-card p {
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+      margin-bottom: 6px;
+    }
+
+    .field-group { display: flex; flex-direction: column; gap: 10px; }
 
     .setup-card input {
-      padding: 13px 16px;
+      width: 100%;
+      padding: 14px 16px;
       border-radius: 14px;
-      border: 1px solid var(--border);
-      background: var(--input-bg);
-      color: var(--text-main);
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
       font-size: 15px;
       outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
     }
 
-    .setup-card input:focus { border-color: var(--accent); }
+    .setup-card input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(232, 93, 142, 0.15);
+    }
 
-    .setup-card button {
+    .primary-btn {
       margin-top: 6px;
-      padding: 13px;
+      padding: 14px;
       border-radius: 14px;
       border: none;
       background: var(--bubble-me);
       color: #fff;
-      font-size: 15.5px;
+      font-size: 15px;
       font-weight: 600;
+      letter-spacing: 0.2px;
       cursor: pointer;
-      box-shadow: 0 4px 16px rgba(255, 94, 142, 0.35);
+      box-shadow: 0 8px 24px rgba(217, 70, 122, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      transition: transform 0.15s, opacity 0.15s;
     }
 
-    /* Chat Area */
+    .primary-btn:active { transform: scale(0.98); opacity: 0.92; }
+
+    /* Chat Container */
     #chat-container {
+      position: relative;
+      z-index: 5;
       display: none;
       flex: 1;
       flex-direction: column;
       overflow: hidden;
-      background: var(--bg-chat);
     }
 
     #messages {
       flex: 1;
       overflow-y: auto;
-      padding: 16px 14px;
+      padding: 18px 14px 12px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 10px;
       scroll-behavior: smooth;
     }
 
     .date-divider {
       align-self: center;
-      background: var(--pill-bg);
-      color: var(--text-muted);
       font-size: 11px;
       font-weight: 600;
-      padding: 4px 12px;
-      border-radius: 12px;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      background: var(--bg-surface);
+      backdrop-filter: blur(12px);
+      padding: 5px 12px;
+      border-radius: 20px;
+      border: 1px solid var(--border-hairline);
       margin: 8px 0 4px;
-      border: 1px solid var(--border);
     }
 
     .msg {
-      max-width: 82%;
-      padding: 9px 13px;
-      border-radius: 18px;
+      max-width: 80%;
+      padding: 10px 14px;
+      border-radius: 20px;
       font-size: 14.8px;
-      line-height: 1.45;
+      line-height: 1.48;
       word-wrap: break-word;
-      animation: popIn 0.22s ease-out;
+      animation: msgIn 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
     }
 
-    @keyframes popIn {
-      from { opacity: 0; transform: translateY(8px) scale(0.97); }
+    @keyframes msgIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.97); }
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
 
@@ -239,41 +315,48 @@
       align-self: flex-end;
       background: var(--bubble-me);
       color: var(--bubble-me-text);
-      border-bottom-right-radius: 5px;
-      box-shadow: 0 3px 12px rgba(217, 56, 112, 0.25);
+      border-bottom-right-radius: 6px;
+      box-shadow: 0 6px 20px rgba(217, 70, 122, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.18);
     }
 
     .msg.them {
       align-self: flex-start;
       background: var(--bubble-them);
       color: var(--bubble-them-text);
-      border-bottom-left-radius: 5px;
-      border: 1px solid var(--border);
+      border-bottom-left-radius: 6px;
+      border: 1px solid var(--border-hairline);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
     }
 
-    .msg.big-emoji {
-      background: transparent !important;
-      border: none !important;
-      box-shadow: none !important;
-      font-size: 38px;
-      padding: 2px 4px;
+    .sender-name {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent);
+      margin-bottom: 3px;
+      letter-spacing: 0.2px;
     }
 
-    .sender-name { font-size: 11px; font-weight: 700; color: var(--accent); margin-bottom: 3px; }
-    .meta { font-size: 10.5px; opacity: 0.72; margin-top: 4px; text-align: right; }
+    .meta {
+      font-size: 10.5px;
+      opacity: 0.68;
+      margin-top: 5px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
 
-    /* Media + Download Button */
+    /* Media Cards */
     .media-wrap {
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 7px;
       margin-bottom: 5px;
     }
 
     .media-img {
       max-width: 100%;
       max-height: 270px;
-      border-radius: 12px;
+      border-radius: 14px;
       display: block;
       cursor: pointer;
     }
@@ -281,7 +364,7 @@
     .media-vid {
       max-width: 100%;
       max-height: 270px;
-      border-radius: 12px;
+      border-radius: 14px;
       display: block;
       background: #000;
     }
@@ -289,10 +372,10 @@
     .doc-card {
       display: flex;
       align-items: center;
-      gap: 8px;
-      background: rgba(0, 0, 0, 0.18);
-      padding: 9px 12px;
-      border-radius: 12px;
+      gap: 10px;
+      background: rgba(0, 0, 0, 0.2);
+      padding: 10px 12px;
+      border-radius: 14px;
       font-size: 13.5px;
       font-weight: 500;
     }
@@ -307,15 +390,14 @@
     .download-btn {
       display: inline-flex;
       align-items: center;
-      justify-content: center;
       gap: 6px;
-      background: rgba(0, 0, 0, 0.25);
+      background: rgba(0, 0, 0, 0.24);
       color: inherit;
       text-decoration: none;
       font-size: 12px;
-      font-weight: 600;
-      padding: 6px 11px;
-      border-radius: 10px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 12px;
       border: 1px solid rgba(255, 255, 255, 0.14);
       align-self: flex-start;
       transition: opacity 0.15s;
@@ -323,106 +405,114 @@
 
     .download-btn:active { opacity: 0.7; }
 
-    /* File Preview */
+    /* File Preview Bar */
     #file-preview {
       display: none;
-      background: var(--bg-glass);
-      padding: 8px 14px;
+      margin: 0 12px 8px;
+      padding: 9px 14px;
+      border-radius: 14px;
+      background: var(--bg-surface);
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--border-glow);
       font-size: 13px;
-      color: var(--text-main);
+      color: var(--text-primary);
       justify-content: space-between;
       align-items: center;
-      border-top: 1px solid var(--border);
     }
 
     #file-preview button {
       background: none;
       border: none;
       color: var(--accent);
-      font-size: 16px;
-      font-weight: bold;
       cursor: pointer;
-      padding: 2px 6px;
-    }
-
-    /* Input Bar */
-    .chat-form {
       display: flex;
       align-items: center;
-      padding: 10px 12px;
-      gap: 8px;
-      background: var(--bg-glass);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border-top: 1px solid var(--border);
+      padding: 2px;
+    }
+
+    /* Floating Input Bar */
+    .chat-form {
+      margin: 0 12px 12px;
+      padding: 6px;
+      border-radius: 26px;
+      background: var(--bg-surface);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid var(--border-hairline);
+      box-shadow: var(--shadow-soft), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
 
     .attach-btn {
-      background: var(--input-bg);
-      color: var(--text-main);
-      border: 1px solid var(--border);
-      width: 42px;
-      height: 42px;
+      background: transparent;
+      color: var(--text-secondary);
+      border: none;
+      width: 40px;
+      height: 40px;
       border-radius: 50%;
-      font-size: 18px;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
+      transition: color 0.2s, background 0.2s;
     }
+
+    .attach-btn:hover { color: var(--text-primary); background: var(--bg-elevated); }
 
     .chat-form input[type="text"] {
       flex: 1;
-      padding: 11px 16px;
-      border-radius: 22px;
-      border: 1px solid var(--border);
-      background: var(--input-bg);
-      color: var(--text-main);
+      padding: 10px 6px;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
       font-size: 15px;
       outline: none;
     }
 
-    .chat-form input[type="text"]:focus { border-color: var(--accent); }
+    .chat-form input[type="text"]::placeholder { color: var(--text-secondary); }
 
     #send-btn {
       background: var(--bubble-me);
       color: #fff;
       border: none;
-      min-width: 42px;
-      height: 42px;
-      padding: 0 14px;
-      border-radius: 21px;
-      font-size: 15px;
-      font-weight: 600;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
       cursor: pointer;
       flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 3px 12px rgba(255, 94, 142, 0.3);
+      box-shadow: 0 4px 14px rgba(217, 70, 122, 0.35);
+      transition: transform 0.15s, opacity 0.15s;
     }
 
-    #send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    #send-btn:active { transform: scale(0.92); }
+    #send-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
     /* Fullscreen Photo Lightbox */
     #lightbox {
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.92);
+      background: rgba(5, 4, 8, 0.94);
+      backdrop-filter: blur(16px);
       z-index: 100;
       flex-direction: column;
       justify-content: center;
       align-items: center;
-      gap: 14px;
-      padding: 16px;
+      gap: 18px;
+      padding: 20px;
     }
 
     #lightbox img {
       max-width: 100%;
-      max-height: 80dvh;
-      border-radius: 10px;
+      max-height: 78dvh;
+      border-radius: 14px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
     }
 
     .lightbox-actions { display: flex; gap: 12px; }
@@ -432,40 +522,62 @@
       color: #fff;
       text-decoration: none;
       border: none;
-      padding: 10px 18px;
-      border-radius: 20px;
+      padding: 11px 20px;
+      border-radius: 22px;
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
     }
 
-    .lightbox-btn.close { background: rgba(255, 255, 255, 0.16); }
+    .lightbox-btn.close {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
   </style>
 </head>
 <body>
   <div class="app">
+    <div class="ambient">
+      <div class="orb orb-1"></div>
+      <div class="orb orb-2"></div>
+    </div>
+
     <header>
-      <div class="header-left">
-        <div class="avatar">💕</div>
-        <div class="header-info">
-          <h1 id="header-title">Our Space</h1>
-          <div class="status"><span class="dot"></span> <span>Private &amp; Live</span></div>
+      <div class="brand">
+        <div class="avatar-ring">
+          <div class="avatar-inner">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+          </div>
+        </div>
+        <div class="header-meta">
+          <h1 id="header-title">Private Space</h1>
+          <div class="live-pill"><span class="live-dot"></span><span>Connected</span></div>
         </div>
       </div>
+
       <div class="header-actions">
-        <button class="icon-btn" id="theme-btn" type="button" onclick="toggleTheme()" title="Switch Theme">🌸</button>
-        <button class="icon-btn" id="logout-btn" type="button" style="display:none;" onclick="logout()">Exit</button>
+        <button class="ghost-btn" id="theme-btn" type="button" onclick="toggleTheme()" title="Switch Theme"></button>
+        <button class="ghost-btn" id="logout-btn" type="button" style="display:none;" onclick="logout()" title="Leave Room">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </button>
       </div>
     </header>
 
     <div id="setup">
       <form class="setup-card" onsubmit="joinChat(event)">
-        <div class="setup-heart">💌</div>
-        <h2>Just the Two of Us</h2>
-        <p>Enter your name and our secret room code</p>
-        <input id="name-input" type="text" placeholder="Your name" required />
-        <input id="room-input" type="text" placeholder="Secret room code" required />
-        <button type="submit">Enter Chat</button>
+        <div class="setup-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+        <h2>Private Room</h2>
+        <p>Enter your name and shared passcode to open your private conversation.</p>
+        <div class="field-group">
+          <input id="name-input" type="text" placeholder="Your name" required />
+          <input id="room-input" type="text" placeholder="Room passcode" required />
+        </div>
+        <button class="primary-btn" type="submit">Continue</button>
       </form>
     </div>
 
@@ -474,14 +586,20 @@
 
       <div id="file-preview">
         <span id="file-preview-name"></span>
-        <button type="button" onclick="clearFile()">✕</button>
+        <button type="button" onclick="clearFile()" title="Remove file">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
 
       <form class="chat-form" onsubmit="sendMessage(event)">
         <input id="file-input" type="file" style="display:none;" onchange="handleFileSelect(event)" />
-        <button type="button" class="attach-btn" onclick="document.getElementById('file-input').click()" title="Attach photo, video, or file">📎</button>
-        <input id="msg-input" type="text" placeholder="Write something sweet..." autocomplete="off" oninput="updateSendButton()" />
-        <button id="send-btn" type="submit">❤️</button>
+        <button type="button" class="attach-btn" onclick="document.getElementById('file-input').click()" title="Attach file">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+        </button>
+        <input id="msg-input" type="text" placeholder="Message..." autocomplete="off" />
+        <button id="send-btn" type="submit" title="Send">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
       </form>
     </div>
   </div>
@@ -489,7 +607,10 @@
   <div id="lightbox" onclick="closeLightbox()">
     <img id="lightbox-img" src="" alt="Preview" onclick="event.stopPropagation()" />
     <div class="lightbox-actions" onclick="event.stopPropagation()">
-      <a id="lightbox-dl" class="lightbox-btn" href="#" download>⬇ Download</a>
+      <a id="lightbox-dl" class="lightbox-btn" href="#" download>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Download
+      </a>
       <button type="button" class="lightbox-btn close" onclick="closeLightbox()">Close</button>
     </div>
   </div>
@@ -499,6 +620,11 @@
     const SUPABASE_URL = "https://foeianotvwlvlnoazywg.supabase.co";
     const SUPABASE_KEY = "sb_publishable_xMKR30QOjBxjX1FdH-Pjhw_5v_TBWMW";
     // =======================
+
+    const SUN_ICON = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
+    const MOON_ICON = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+    const DL_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+    const DOC_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
 
     function safeGet(k) { try { return localStorage.getItem(k) || ""; } catch { return ""; } }
     function safeSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
@@ -512,260 +638,4 @@
     let selectedFile = null;
     let isFetching = false;
     let isSending = false;
-    const seenIds = new Set();
-
-    const headers = {
-      "apikey": SUPABASE_KEY,
-      "Content-Type": "application/json"
-    };
-
-    if (safeGet("chat_theme") === "light") {
-      document.body.classList.add("light");
-      document.getElementById("theme-btn").textContent = "🌙";
-    }
-
-    if (myName && myRoom) startApp();
-
-    function toggleTheme() {
-      const isLight = document.body.classList.toggle("light");
-      safeSet("chat_theme", isLight ? "light" : "dark");
-      document.getElementById("theme-btn").textContent = isLight ? "🌙" : "🌸";
-    }
-
-    function updateSendButton() {
-      const btn = document.getElementById("send-btn");
-      if (isSending) return;
-      const hasText = document.getElementById("msg-input").value.trim().length > 0;
-      btn.textContent = (hasText || selectedFile) ? "Send" : "❤️";
-    }
-
-    function openLightbox(url, dlUrl) {
-      document.getElementById("lightbox-img").src = url;
-      document.getElementById("lightbox-dl").href = dlUrl;
-      document.getElementById("lightbox").style.display = "flex";
-    }
-
-    function closeLightbox() {
-      document.getElementById("lightbox").style.display = "none";
-      document.getElementById("lightbox-img").src = "";
-    }
-
-    function joinChat(e) {
-      if (e) e.preventDefault();
-      myName = document.getElementById("name-input").value.trim();
-      myRoom = document.getElementById("room-input").value.trim();
-      if (!myName || !myRoom) return alert("Enter both your name and our secret room code.");
-      safeSet("chat_name", myName);
-      safeSet("chat_room", myRoom);
-      startApp();
-    }
-
-    function logout() {
-      safeRemove("chat_name");
-      safeRemove("chat_room");
-      clearInterval(pollTimer);
-      location.reload();
-    }
-
-    function startApp() {
-      document.getElementById("setup").style.display = "none";
-      document.getElementById("chat-container").style.display = "flex";
-      document.getElementById("logout-btn").style.display = "flex";
-      document.getElementById("header-title").textContent = myRoom;
-      fetchMessages();
-      pollTimer = setInterval(fetchMessages, 1500);
-    }
-
-    function handleFileSelect(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      if (file.size > 50 * 1024 * 1024) {
-        alert("File is too large. Maximum size is 50 MB.");
-        clearFile();
-        return;
-      }
-      selectedFile = file;
-      document.getElementById("file-preview-name").textContent = `📎 ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
-      document.getElementById("file-preview").style.display = "flex";
-      updateSendButton();
-    }
-
-    function clearFile() {
-      selectedFile = null;
-      document.getElementById("file-input").value = "";
-      document.getElementById("file-preview").style.display = "none";
-      updateSendButton();
-    }
-
-    function getDateLabel(dateObj) {
-      const today = new Date();
-      const yesterday = new Date();
-      yesterday.setDate(today.getDate() - 1);
-      if (dateObj.toDateString() === today.toDateString()) return "Today";
-      if (dateObj.toDateString() === yesterday.toDateString()) return "Yesterday";
-      return dateObj.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
-    }
-
-    async function fetchMessages() {
-      if (isFetching) return;
-      isFetching = true;
-      try {
-        const url = `${SUPABASE_URL}/rest/v1/messages?room=eq.${encodeURIComponent(myRoom)}&id=gt.${lastId}&order=id.asc&limit=200`;
-        const res = await fetch(url, { headers });
-        if (!res.ok) return;
-        const data = await res.json();
-        const fresh = data.filter(m => !seenIds.has(m.id));
-        if (fresh.length > 0) {
-          fresh.forEach(m => seenIds.add(m.id));
-          lastId = fresh[fresh.length - 1].id;
-          appendMessages(fresh);
-        }
-      } catch (err) {
-        console.error("Connection error:", err);
-      } finally {
-        isFetching = false;
-      }
-    }
-
-    function appendMessages(messages) {
-      const box = document.getElementById("messages");
-      messages.forEach(m => {
-        const msgDate = new Date(m.created_at);
-        const label = getDateLabel(msgDate);
-        if (label !== lastDateLabel) {
-          lastDateLabel = label;
-          const divider = document.createElement("div");
-          divider.className = "date-divider";
-          divider.textContent = label;
-          box.appendChild(divider);
-        }
-
-        const div = document.createElement("div");
-        const isMe = m.sender === myName;
-        const isJustHeart = !m.file_url && (m.content === "❤️" || m.content === "💕");
-        div.className = `msg ${isMe ? "me" : "them"} ${isJustHeart ? "big-emoji" : ""}`;
-
-        const time = msgDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-        let mediaHtml = "";
-
-        if (m.file_url) {
-          const safeUrl = escapeHtml(m.file_url);
-          const rawName = m.file_name || "file";
-          const safeName = escapeHtml(rawName);
-          const downloadUrl = `${m.file_url}?download=${encodeURIComponent(rawName)}`;
-          const safeDlUrl = escapeHtml(downloadUrl);
-
-          if (m.file_type && m.file_type.startsWith("image/")) {
-            mediaHtml = `
-              <div class="media-wrap">
-                <img class="media-img" src="${safeUrl}" alt="${safeName}" onclick="openLightbox('${safeUrl}', '${safeDlUrl}')" />
-                <a class="download-btn" href="${safeDlUrl}" download="${safeName}">⬇ Download Photo</a>
-              </div>`;
-          } else if (m.file_type && m.file_type.startsWith("video/")) {
-            mediaHtml = `
-              <div class="media-wrap">
-                <video class="media-vid" controls playsinline preload="metadata" src="${safeUrl}"></video>
-                <a class="download-btn" href="${safeDlUrl}" download="${safeName}">⬇ Download Video</a>
-              </div>`;
-          } else {
-            mediaHtml = `
-              <div class="media-wrap">
-                <div class="doc-card">📄 <span>${safeName}</span></div>
-                <a class="download-btn" href="${safeDlUrl}" download="${safeName}">⬇ Download File</a>
-              </div>`;
-          }
-        }
-
-        div.innerHTML = `
-          ${(!isMe && !isJustHeart) ? `<div class="sender-name">${escapeHtml(m.sender)}</div>` : ""}
-          ${mediaHtml}
-          ${m.content ? `<div>${escapeHtml(m.content)}</div>` : ""}
-          <div class="meta">${time}</div>
-        `;
-        box.appendChild(div);
-      });
-      box.scrollTop = box.scrollHeight;
-    }
-
-    async function sendMessage(e) {
-      e.preventDefault();
-      if (isSending) return;
-
-      const input = document.getElementById("msg-input");
-      const sendBtn = document.getElementById("send-btn");
-      let content = input.value.trim();
-
-      if (!content && !selectedFile) {
-        content = "❤️";
-      }
-
-      isSending = true;
-      sendBtn.disabled = true;
-      sendBtn.textContent = selectedFile ? "..." : "⏳";
-
-      try {
-        let file_url = null;
-        let file_name = null;
-        let file_type = null;
-
-        if (selectedFile) {
-          const ext = selectedFile.name.includes(".") ? selectedFile.name.split(".").pop().replace(/[^a-zA-Z0-9]/g, "") : "bin";
-          const safePath = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
-
-          const uploadRes = await fetch(`${SUPABASE_URL}/storage/v1/object/chat-files/${safePath}`, {
-            method: "POST",
-            headers: {
-              "apikey": SUPABASE_KEY,
-              "Content-Type": selectedFile.type || "application/octet-stream",
-              "x-upsert": "true"
-            },
-            body: selectedFile
-          });
-
-          if (!uploadRes.ok) {
-            alert("File upload failed.");
-            return;
-          }
-
-          file_url = `${SUPABASE_URL}/storage/v1/object/public/chat-files/${safePath}`;
-          file_name = selectedFile.name;
-          file_type = selectedFile.type || "application/octet-stream";
-        }
-
-        const msgRes = await fetch(`${SUPABASE_URL}/rest/v1/messages`, {
-          method: "POST",
-          headers,
-          body: JSON.stringify({
-            room: myRoom,
-            sender: myName,
-            content: content || "",
-            file_url,
-            file_name,
-            file_type
-          })
-        });
-
-        if (msgRes.ok) {
-          input.value = "";
-          clearFile();
-          fetchMessages();
-        } else {
-          alert("Failed to send message.");
-        }
-      } catch (err) {
-        alert("Network error while sending.");
-      } finally {
-        isSending = false;
-        sendBtn.disabled = false;
-        updateSendButton();
-      }
-    }
-
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, c => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      }[c]));
-    }
-  </script>
-</body>
-</html>
+    const seenIds = ne
