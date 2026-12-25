@@ -247,6 +247,9 @@
     let lastId = 0;
     let pollTimer = null;
     let selectedFile = null;
+    let isFetching = false;
+    let isSending = false;
+    const seenIds = new Set();
 
     const headers = {
       "apikey": SUPABASE_KEY,
@@ -300,17 +303,23 @@
     }
 
     async function fetchMessages() {
+      if (isFetching) return;
+      isFetching = true;
       try {
-        const url = `${SUPABASE_URL}/rest/v1/messages?room=eq.${encodeURIComponent(myRoom)}&id=gt.${lastId}&order=created_at.asc&limit=200`;
+        const url = `${SUPABASE_URL}/rest/v1/messages?room=eq.${encodeURIComponent(myRoom)}&id=gt.${lastId}&order=id.asc&limit=200`;
         const res = await fetch(url, { headers });
         if (!res.ok) return;
         const data = await res.json();
-        if (data.length > 0) {
-          lastId = data[data.length - 1].id;
-          appendMessages(data);
+        const fresh = data.filter(m => !seenIds.has(m.id));
+        if (fresh.length > 0) {
+          fresh.forEach(m => seenIds.add(m.id));
+          lastId = fresh[fresh.length - 1].id;
+          appendMessages(fresh);
         }
       } catch (err) {
         console.error("Connection error:", err);
+      } finally {
+        isFetching = false;
       }
     }
 
@@ -349,11 +358,14 @@
 
     async function sendMessage(e) {
       e.preventDefault();
+      if (isSending) return;
+
       const input = document.getElementById("msg-input");
       const sendBtn = document.getElementById("send-btn");
       const content = input.value.trim();
       if (!content && !selectedFile) return;
 
+      isSending = true;
       sendBtn.disabled = true;
       sendBtn.textContent = selectedFile ? "Uploading..." : "Sending...";
 
@@ -409,6 +421,7 @@
       } catch (err) {
         alert("Network error while sending.");
       } finally {
+        isSending = false;
         sendBtn.disabled = false;
         sendBtn.textContent = "Send";
       }
