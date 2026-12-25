@@ -75,8 +75,8 @@
       background: #0b141a;
     }
     .msg {
-      max-width: 78%;
-      padding: 8px 12px;
+      max-width: 82%;
+      padding: 8px 10px;
       border-radius: 8px;
       font-size: 14.5px;
       line-height: 1.4;
@@ -102,15 +102,82 @@
       font-size: 11px;
       font-weight: 600;
       color: #53bdeb;
-      margin-bottom: 2px;
+      margin-bottom: 4px;
+    }
+    .media-img {
+      max-width: 100%;
+      max-height: 280px;
+      border-radius: 6px;
+      display: block;
+      margin-bottom: 4px;
+      cursor: pointer;
+    }
+    .media-vid {
+      max-width: 100%;
+      max-height: 280px;
+      border-radius: 6px;
+      display: block;
+      margin-bottom: 4px;
+      background: #000;
+    }
+    .doc-card {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(0, 0, 0, 0.22);
+      padding: 8px 10px;
+      border-radius: 6px;
+      color: #e9edef;
+      text-decoration: none;
+      margin-bottom: 4px;
+      font-size: 13.5px;
+    }
+    .doc-card span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 200px;
+    }
+    #file-preview {
+      display: none;
+      background: #182229;
+      padding: 8px 12px;
+      font-size: 13px;
+      color: #aebac1;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid #2a3942;
+    }
+    #file-preview button {
+      background: none;
+      border: none;
+      color: #f15c6d;
+      font-size: 16px;
+      cursor: pointer;
+      padding: 0 6px;
     }
     form {
       display: flex;
+      align-items: center;
       padding: 10px;
       gap: 8px;
       background: #202c33;
     }
-    form input {
+    .attach-btn {
+      background: #2a3942;
+      color: #e9edef;
+      border: none;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      font-size: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    form input[type="text"] {
       flex: 1;
       padding: 11px 14px;
       border-radius: 20px;
@@ -120,14 +187,20 @@
       font-size: 15px;
       outline: none;
     }
-    form button {
+    #send-btn {
       background: #00a884;
       color: #111b21;
       border: none;
-      padding: 0 18px;
+      padding: 0 16px;
+      height: 40px;
       border-radius: 20px;
       font-weight: 600;
       cursor: pointer;
+      flex-shrink: 0;
+    }
+    #send-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
     }
   </style>
 </head>
@@ -141,30 +214,39 @@
     <div id="setup">
       <h2>Join Private Chat</h2>
       <p style="font-size:13px; color:#8696a0;">Use the same Secret Room Code as your friend.</p>
-      <input id="name-input" type="text" placeholder="Your name (e.g., Arjun)" />
-      <input id="room-input" type="text" placeholder="Secret Room Code (e.g., india-hainan-99)" />
+      <input id="name-input" type="text" placeholder="Your name" />
+      <input id="room-input" type="text" placeholder="Secret Room Code" />
       <button onclick="joinChat()">Start Chatting</button>
     </div>
 
     <div id="chat-container">
       <div id="messages"></div>
+
+      <div id="file-preview">
+        <span id="file-preview-name"></span>
+        <button type="button" onclick="clearFile()">✕</button>
+      </div>
+
       <form onsubmit="sendMessage(event)">
+        <input id="file-input" type="file" style="display:none;" onchange="handleFileSelect(event)" />
+        <button type="button" class="attach-btn" onclick="document.getElementById('file-input').click()" title="Attach file">📎</button>
         <input id="msg-input" type="text" placeholder="Type a message..." autocomplete="off" />
-        <button type="submit">Send</button>
+        <button id="send-btn" type="submit">Send</button>
       </form>
     </div>
   </div>
 
   <script>
-    // === PASTE YOUR SUPABASE DETAILS HERE ===
+    // === SUPABASE CONFIG ===
     const SUPABASE_URL = "https://foeianotvwlvlnoazywg.supabase.co";
     const SUPABASE_KEY = "sb_publishable_xMKR30QOjBxjX1FdH-Pjhw_5v_TBWMW";
-    // ========================================
+    // =======================
 
     let myName = localStorage.getItem("chat_name") || "";
     let myRoom = localStorage.getItem("chat_room") || "";
-    let lastCount = 0;
+    let lastId = 0;
     let pollTimer = null;
+    let selectedFile = null;
 
     const headers = {
       "apikey": SUPABASE_KEY,
@@ -194,61 +276,146 @@
       document.getElementById("chat-container").style.display = "flex";
       document.getElementById("logout-btn").style.display = "inline-block";
       document.getElementById("header-title").textContent = `Room: ${myRoom}`;
-      fetchMessages(true);
-      pollTimer = setInterval(() => fetchMessages(false), 1500);
+      fetchMessages();
+      pollTimer = setInterval(fetchMessages, 1500);
     }
 
-    async function fetchMessages(forceScroll) {
+    function handleFileSelect(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (file.size > 50 * 1024 * 1024) {
+        alert("File is too large. Maximum size is 50 MB.");
+        clearFile();
+        return;
+      }
+      selectedFile = file;
+      document.getElementById("file-preview-name").textContent = `📎 ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+      document.getElementById("file-preview").style.display = "flex";
+    }
+
+    function clearFile() {
+      selectedFile = null;
+      document.getElementById("file-input").value = "";
+      document.getElementById("file-preview").style.display = "none";
+    }
+
+    async function fetchMessages() {
       try {
-        const url = `${SUPABASE_URL}/rest/v1/messages?room=eq.${encodeURIComponent(myRoom)}&order=created_at.asc&limit=200`;
+        const url = `${SUPABASE_URL}/rest/v1/messages?room=eq.${encodeURIComponent(myRoom)}&id=gt.${lastId}&order=created_at.asc&limit=200`;
         const res = await fetch(url, { headers });
         if (!res.ok) return;
         const data = await res.json();
-        if (data.length !== lastCount) {
-          lastCount = data.length;
-          renderMessages(data, forceScroll || true);
+        if (data.length > 0) {
+          lastId = data[data.length - 1].id;
+          appendMessages(data);
         }
       } catch (err) {
         console.error("Connection error:", err);
       }
     }
 
-    function renderMessages(messages, scroll) {
+    function appendMessages(messages) {
       const box = document.getElementById("messages");
-      box.innerHTML = "";
       messages.forEach(m => {
         const div = document.createElement("div");
         const isMe = m.sender === myName;
         div.className = `msg ${isMe ? "me" : "them"}`;
 
         const time = new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        let mediaHtml = "";
+
+        if (m.file_url) {
+          const safeUrl = escapeHtml(m.file_url);
+          const safeName = escapeHtml(m.file_name || "Download file");
+          if (m.file_type && m.file_type.startsWith("image/")) {
+            mediaHtml = `<a href="${safeUrl}" target="_blank" rel="noopener"><img class="media-img" src="${safeUrl}" alt="${safeName}" /></a>`;
+          } else if (m.file_type && m.file_type.startsWith("video/")) {
+            mediaHtml = `<video class="media-vid" controls playsinline preload="metadata" src="${safeUrl}"></video>`;
+          } else {
+            mediaHtml = `<a class="doc-card" href="${safeUrl}" target="_blank" rel="noopener" download="${safeName}">📄 <span>${safeName}</span></a>`;
+          }
+        }
+
         div.innerHTML = `
           ${!isMe ? `<div class="sender-name">${escapeHtml(m.sender)}</div>` : ""}
-          <div>${escapeHtml(m.content)}</div>
+          ${mediaHtml}
+          ${m.content ? `<div>${escapeHtml(m.content)}</div>` : ""}
           <div class="meta">${time}</div>
         `;
         box.appendChild(div);
       });
-      if (scroll) box.scrollTop = box.scrollHeight;
+      box.scrollTop = box.scrollHeight;
     }
 
     async function sendMessage(e) {
       e.preventDefault();
       const input = document.getElementById("msg-input");
+      const sendBtn = document.getElementById("send-btn");
       const content = input.value.trim();
-      if (!content) return;
-      input.value = "";
+      if (!content && !selectedFile) return;
 
-      await fetch(`${SUPABASE_URL}/rest/v1/messages`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ room: myRoom, sender: myName, content })
-      });
-      fetchMessages(true);
+      sendBtn.disabled = true;
+      sendBtn.textContent = selectedFile ? "Uploading..." : "Sending...";
+
+      try {
+        let file_url = null;
+        let file_name = null;
+        let file_type = null;
+
+        if (selectedFile) {
+          const ext = selectedFile.name.includes(".") ? selectedFile.name.split(".").pop().replace(/[^a-zA-Z0-9]/g, "") : "bin";
+          const safePath = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
+
+          const uploadRes = await fetch(`${SUPABASE_URL}/storage/v1/object/chat-files/${safePath}`, {
+            method: "POST",
+            headers: {
+              "apikey": SUPABASE_KEY,
+              "Content-Type": selectedFile.type || "application/octet-stream",
+              "x-upsert": "true"
+            },
+            body: selectedFile
+          });
+
+          if (!uploadRes.ok) {
+            alert("File upload failed. Make sure you ran the Storage SQL in Supabase.");
+            return;
+          }
+
+          file_url = `${SUPABASE_URL}/storage/v1/object/public/chat-files/${safePath}`;
+          file_name = selectedFile.name;
+          file_type = selectedFile.type || "application/octet-stream";
+        }
+
+        const msgRes = await fetch(`${SUPABASE_URL}/rest/v1/messages`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            room: myRoom,
+            sender: myName,
+            content: content || "",
+            file_url,
+            file_name,
+            file_type
+          })
+        });
+
+        if (msgRes.ok) {
+          input.value = "";
+          clearFile();
+          fetchMessages();
+        } else {
+          alert("Failed to send message.");
+        }
+      } catch (err) {
+        alert("Network error while sending.");
+      } finally {
+        sendBtn.disabled = false;
+        sendBtn.textContent = "Send";
+      }
     }
 
     function escapeHtml(str) {
-      return str.replace(/[&<>"']/g, c => ({
+      return String(str).replace(/[&<>"']/g, c => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
       }[c]));
     }
