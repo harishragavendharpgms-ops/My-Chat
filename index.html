@@ -638,4 +638,248 @@
     let selectedFile = null;
     let isFetching = false;
     let isSending = false;
-    const seenIds = ne
+        const seenIds = new Set();
+
+    const headers = {
+      "apikey": SUPABASE_KEY,
+      "Content-Type": "application/json"
+    };
+
+    function syncThemeIcon() {
+      const isLight = document.body.classList.contains("light");
+      document.getElementById("theme-btn").innerHTML = isLight ? MOON_ICON : SUN_ICON;
+    }
+
+    if (safeGet("chat_theme") === "light") document.body.classList.add("light");
+    syncThemeIcon();
+
+    if (myName && myRoom) startApp();
+
+    function toggleTheme() {
+      const isLight = document.body.classList.toggle("light");
+      safeSet("chat_theme", isLight ? "light" : "dark");
+      syncThemeIcon();
+    }
+
+    function openLightbox(url, dlUrl) {
+      document.getElementById("lightbox-img").src = url;
+      document.getElementById("lightbox-dl").href = dlUrl;
+      document.getElementById("lightbox").style.display = "flex";
+    }
+
+    function closeLightbox() {
+      document.getElementById("lightbox").style.display = "none";
+      document.getElementById("lightbox-img").src = "";
+    }
+
+    function joinChat(e) {
+      if (e) e.preventDefault();
+      myName = document.getElementById("name-input").value.trim();
+      myRoom = document.getElementById("room-input").value.trim();
+      if (!myName || !myRoom) return alert("Enter both your name and room passcode.");
+      safeSet("chat_name", myName);
+      safeSet("chat_room", myRoom);
+      startApp();
+    }
+
+    function logout() {
+      safeRemove("chat_name");
+      safeRemove("chat_room");
+      clearInterval(pollTimer);
+      location.reload();
+    }
+
+    function startApp() {
+      document.getElementById("setup").style.display = "none";
+      document.getElementById("chat-container").style.display = "flex";
+      document.getElementById("logout-btn").style.display = "flex";
+      document.getElementById("header-title").textContent = myRoom;
+      fetchMessages();
+      pollTimer = setInterval(fetchMessages, 1500);
+    }
+
+    function handleFileSelect(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (file.size > 50 * 1024 * 1024) {
+        alert("File is too large. Maximum size is 50 MB.");
+        clearFile();
+        return;
+      }
+      selectedFile = file;
+      document.getElementById("file-preview-name").textContent = `${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+      document.getElementById("file-preview").style.display = "flex";
+    }
+
+    function clearFile() {
+      selectedFile = null;
+      document.getElementById("file-input").value = "";
+      document.getElementById("file-preview").style.display = "none";
+    }
+
+    function getDateLabel(dateObj) {
+      const today = new Date();
+      const yesterday = new Date();
+      yesterday.setDate(today.getDate() - 1);
+      if (dateObj.toDateString() === today.toDateString()) return "Today";
+      if (dateObj.toDateString() === yesterday.toDateString()) return "Yesterday";
+      return dateObj.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
+    }
+
+    async function fetchMessages() {
+      if (isFetching) return;
+      isFetching = true;
+      try {
+        const url = `${SUPABASE_URL}/rest/v1/messages?room=eq.${encodeURIComponent(myRoom)}&id=gt.${lastId}&order=id.asc&limit=200`;
+        const res = await fetch(url, { headers });
+        if (!res.ok) return;
+        const data = await res.json();
+        const fresh = data.filter(m => !seenIds.has(m.id));
+        if (fresh.length > 0) {
+          fresh.forEach(m => seenIds.add(m.id));
+          lastId = fresh[fresh.length - 1].id;
+          appendMessages(fresh);
+        }
+      } catch (err) {
+        console.error("Connection error:", err);
+      } finally {
+        isFetching = false;
+      }
+    }
+
+    function appendMessages(messages) {
+      const box = document.getElementById("messages");
+      messages.forEach(m => {
+        const msgDate = new Date(m.created_at);
+        const label = getDateLabel(msgDate);
+        if (label !== lastDateLabel) {
+          lastDateLabel = label;
+          const divider = document.createElement("div");
+          divider.className = "date-divider";
+          divider.textContent = label;
+          box.appendChild(divider);
+        }
+
+        const div = document.createElement("div");
+        const isMe = m.sender === myName;
+        div.className = `msg ${isMe ? "me" : "them"}`;
+
+        const time = msgDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        let mediaHtml = "";
+
+        if (m.file_url) {
+          const safeUrl = escapeHtml(m.file_url);
+          const rawName = m.file_name || "file";
+          const safeName = escapeHtml(rawName);
+          const downloadUrl = `${m.file_url}?download=${encodeURIComponent(rawName)}`;
+          const safeDlUrl = escapeHtml(downloadUrl);
+
+          if (m.file_type && m.file_type.startsWith("image/")) {
+            mediaHtml = `
+              <div class="media-wrap">
+                <img class="media-img" src="${safeUrl}" alt="${safeName}" onclick="openLightbox('${safeUrl}', '${safeDlUrl}')" />
+                <a class="download-btn" href="${safeDlUrl}" download="${safeName}">${DL_ICON} Save Photo</a>
+              </div>`;
+          } else if (m.file_type && m.file_type.startsWith("video/")) {
+            mediaHtml = `
+              <div class="media-wrap">
+                <video class="media-vid" controls playsinline preload="metadata" src="${safeUrl}"></video>
+                <a class="download-btn" href="${safeDlUrl}" download="${safeName}">${DL_ICON} Save Video</a>
+              </div>`;
+          } else {
+            mediaHtml = `
+              <div class="media-wrap">
+                <div class="doc-card">${DOC_ICON} <span>${safeName}</span></div>
+                <a class="download-btn" href="${safeDlUrl}" download="${safeName}">${DL_ICON} Download File</a>
+              </div>`;
+          }
+        }
+
+        div.innerHTML = `
+          ${!isMe ? `<div class="sender-name">${escapeHtml(m.sender)}</div>` : ""}
+          ${mediaHtml}
+          ${m.content ? `<div>${escapeHtml(m.content)}</div>` : ""}
+          <div class="meta">${time}</div>
+        `;
+        box.appendChild(div);
+      });
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function sendMessage(e) {
+      e.preventDefault();
+      if (isSending) return;
+
+      const input = document.getElementById("msg-input");
+      const sendBtn = document.getElementById("send-btn");
+      const content = input.value.trim();
+      if (!content && !selectedFile) return;
+
+      isSending = true;
+      sendBtn.disabled = true;
+
+      try {
+        let file_url = null;
+        let file_name = null;
+        let file_type = null;
+
+        if (selectedFile) {
+          const ext = selectedFile.name.includes(".") ? selectedFile.name.split(".").pop().replace(/[^a-zA-Z0-9]/g, "") : "bin";
+          const safePath = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
+
+          const uploadRes = await fetch(`${SUPABASE_URL}/storage/v1/object/chat-files/${safePath}`, {
+            method: "POST",
+            headers: {
+              "apikey": SUPABASE_KEY,
+              "Content-Type": selectedFile.type || "application/octet-stream",
+              "x-upsert": "true"
+            },
+            body: selectedFile
+          });
+
+          if (!uploadRes.ok) {
+            alert("File upload failed.");
+            return;
+          }
+
+          file_url = `${SUPABASE_URL}/storage/v1/object/public/chat-files/${safePath}`;
+          file_name = selectedFile.name;
+          file_type = selectedFile.type || "application/octet-stream";
+        }
+
+        const msgRes = await fetch(`${SUPABASE_URL}/rest/v1/messages`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            room: myRoom,
+            sender: myName,
+            content: content || "",
+            file_url,
+            file_name,
+            file_type
+          })
+        });
+
+        if (msgRes.ok) {
+          input.value = "";
+          clearFile();
+          fetchMessages();
+        } else {
+          alert("Failed to send message.");
+        }
+      } catch (err) {
+        alert("Network error while sending.");
+      } finally {
+        isSending = false;
+        sendBtn.disabled = false;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+  </script>
+</body>
+</html>
