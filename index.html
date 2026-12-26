@@ -377,6 +377,12 @@
     .translation{margin-top:6px;padding-top:6px;border-top:1px dashed rgba(255,255,255,.4);white-space:pre-wrap}
     .reply-btn:disabled,.attach-btn:disabled{opacity:.4}
   </style>
+  <style>
+    #actions{position:fixed;inset:0;z-index:90;display:flex;align-items:flex-end;justify-content:center;background:rgba(5,2,15,.6)}
+    #actions[hidden]{display:none}
+    #actions>div{width:100%;max-width:520px;padding:12px 12px max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;background:var(--bg-base);border-top:2px solid var(--border-glow);border-radius:22px 22px 0 0}
+    #actions button{padding:14px;border:none;border-radius:14px;background:var(--bg-elevated);color:var(--text-primary);font-weight:700;cursor:pointer}
+  </style>
 </head>
 <body>
   <div class="app">
@@ -457,6 +463,8 @@
     </div>
   </div>
 
+  <div id="actions" hidden onclick="if (event.target === this) this.hidden = true"><div></div></div>
+
   <div id="lightbox" onclick="closeLightbox()">
     <img id="lightbox-img" src="" alt="Preview" onclick="event.stopPropagation()" />
     <div class="lightbox-actions" onclick="event.stopPropagation()">
@@ -490,6 +498,8 @@
     let pollTimer = null;
     let selectedFile = null;
     let replyTo = null;
+    let editing = null;
+    const EDIT_MARK = "\u2063";
     let isFetching = false;
     let isSending = false;
     const seenIds = new Set();
@@ -652,7 +662,7 @@
         div.innerHTML = `
           ${!isMe ? `<div class="sender-name">${escapeHtml(m.sender)}</div>` : ""}
           ${mediaHtml}
-          ${unpackReply(m.content).text ? `<div>${escapeHtml(unpackReply(m.content).text)}</div>` : ""}
+          ${unpackReply(m.content).text ? `<div class="msg-text">${escapeHtml(unpackReply(m.content).text)}</div>` : ""}
           <div class="meta">${time}</div>
         `;
         decorateReply(div, m);
@@ -664,6 +674,7 @@
     async function sendMessage(e) {
       e.preventDefault();
       if (isSending) return;
+      if (editing) return saveEdit();
 
       const input = document.getElementById("msg-input");
       const sendBtn = document.getElementById("send-btn");
@@ -739,9 +750,9 @@
     function unpackReply(raw) {
       const match = /^\[\[r:([^\]]*)\]\]([\s\S]*)$/.exec(raw || "");
       if (match) {
-        try { return { reply: JSON.parse(decodeURIComponent(match[1])), text: match[2] }; } catch {}
+        try { return { reply: JSON.parse(decodeURIComponent(match[1])), text: match[2].replace(EDIT_MARK, "") }; } catch {}
       }
-      return { reply: null, text: raw || "" };
+      return { reply: null, text: (raw || "").replace(EDIT_MARK, "") };
     }
 
     function makeEl(tag, className, text) {
@@ -752,6 +763,7 @@
     }
 
     function setReply(data) {
+      if (editing) clearReply();
       replyTo = data;
       document.getElementById("reply-name").textContent = data.sender;
       document.getElementById("reply-text").textContent = data.text;
@@ -760,6 +772,8 @@
     }
 
     function clearReply() {
+      if (editing) document.getElementById("msg-input").value = "";
+      editing = null;
       replyTo = null;
       document.getElementById("reply-preview").style.display = "none";
     }
@@ -780,13 +794,20 @@
         };
         div.insertBefore(quote, div.querySelector(".sender-name")?.nextSibling || div.firstChild);
       }
-      const snippet = Array.from(text || m.file_name || "Attachment").slice(0, 80).join("");
-      const start = () => setReply({ id: m.id, sender: m.sender, text: snippet });
+      const start = () => setReply({ id: m.id, sender: m.sender, text: Array.from(unpackReply(m.content).text || m.file_name || "Attachment").slice(0, 80).join("") });
+      div.msgData = m;
+      div.hidden = hiddenIds().includes(String(m.id));
+      const more = makeEl("button", "reply-btn", "\u22EF");
+      more.type = "button";
+      more.title = "Message options";
+      more.onclick = () => openActions(div);
+      div.querySelector(".meta").prepend(more);
+      if ((m.content || "").includes(EDIT_MARK)) markEdited(div);
       const button = makeEl("button", "reply-btn", "\u21A9 Reply");
       button.type = "button";
       button.onclick = start;
       div.querySelector(".meta").prepend(button);
-      if (text) addTranslateButton(div, text);
+      if (text) addTranslateButton(div, m);
 
       let x = 0, y = 0, dx = 0;
       div.addEventListener("touchstart", e => { x = e.touches[0].clientX; y = e.touches[0].clientY; dx = 0; }, { passive: true });
@@ -818,7 +839,7 @@
       return results.join(pair.startsWith("en") ? "" : " ");
     }
 
-    function addTranslateButton(div, text) {
+    function addTranslateButton(div, m) {
       const button = makeEl("button", "reply-btn", "译 Translate");
       button.type = "button";
       button.onclick = async () => {
@@ -827,7 +848,7 @@
         button.disabled = true;
         const out = makeEl("div", "translation", "Translating…");
         div.insertBefore(out, div.querySelector(".meta"));
-        try { out.textContent = await translateText(text); }
+        try { out.textContent = await translateText(unpackReply(m.content).text); }
         catch { out.textContent = "Couldn't translate. Tap Translate twice to retry."; }
         button.disabled = false;
       };
@@ -848,6 +869,131 @@
       button.disabled = false;
       input.focus();
     }
+
+    // === Edit and delete ===
+    const hiddenKey = () => `chat_hidden_${myRoom}`;
+    function hiddenIds() {
+      try { return JSON.parse(safeGet(hiddenKey()) || "[]"); } catch { return []; }
+    }
+
+    function markEdited(div) {
+      if (!div.querySelector(".edited")) div.querySelector(".meta").append(makeEl("span", "edited", " \u00B7 Edited"));
+    }
+
+    function openActions(div) {
+      const m = div.msgData;
+      const sheet = document.getElementById("actions");
+      const list = sheet.firstElementChild;
+      list.replaceChildren();
+      const add = (label, run) => {
+        const b = makeEl("button", "", label);
+        b.type = "button";
+        b.onclick = () => { sheet.hidden = true; run(); };
+        list.append(b);
+      };
+      if (m.sender === myName) {
+        // Like Instagram, a message can be edited for 15 minutes.
+        if (unpackReply(m.content).text && Date.now() - new Date(m.created_at) < 15 * 60 * 1000) add("Edit", () => startEdit(div));
+        add("Delete for everyone", () => deleteForEveryone(div));
+      }
+      add("Delete for me", () => {
+        safeSet(hiddenKey(), JSON.stringify([...hiddenIds(), String(m.id)]));
+        div.hidden = true;
+      });
+      add("Cancel", () => {});
+      sheet.hidden = false;
+    }
+
+    function startEdit(div) {
+      clearReply();
+      clearFile();
+      editing = div;
+      const text = unpackReply(div.msgData.content).text;
+      document.getElementById("reply-name").textContent = "Editing message";
+      document.getElementById("reply-text").textContent = text;
+      document.getElementById("reply-preview").style.display = "flex";
+      const input = document.getElementById("msg-input");
+      input.value = text;
+      input.focus();
+    }
+
+    async function changeMessage(id, method, body) {
+      const url = `${SUPABASE_URL}/rest/v1/messages?id=eq.${id}&room=eq.${encodeURIComponent(myRoom)}&sender=eq.${encodeURIComponent(myName)}`;
+      try {
+        const res = await fetch(url, { method, headers: { ...headers, "Prefer": "return=representation" }, body });
+        if (res.ok && (await res.json()).length) return true;
+        alert("Supabase didn't allow this. Check the update/delete policies for the messages table.");
+      } catch {
+        alert("Network error. Please try again.");
+      }
+      return false;
+    }
+
+    function applyContent(div, content) {
+      if (div.msgData.content === content) return;
+      div.msgData.content = content;
+      const el = div.querySelector(".msg-text");
+      if (el) el.textContent = unpackReply(content).text;
+      div.querySelector(".translation")?.remove();
+      if ((content || "").includes(EDIT_MARK)) markEdited(div);
+    }
+
+    async function saveEdit() {
+      const div = editing;
+      const text = document.getElementById("msg-input").value.trim();
+      if (!text) return;
+      const prefix = /^\[\[r:[^\]]*\]\]/.exec(div.msgData.content)?.[0] || "";
+      const content = prefix + text + EDIT_MARK;
+      isSending = true;
+      if (await changeMessage(div.msgData.id, "PATCH", JSON.stringify({ content }))) {
+        applyContent(div, content);
+        clearReply();
+      }
+      isSending = false;
+    }
+
+    async function deleteForEveryone(div) {
+      if (!confirm("Delete this message for everyone?")) return;
+      if (await changeMessage(div.msgData.id, "DELETE")) removeMessage(div);
+    }
+
+    function removeMessage(div) {
+      if (editing === div) clearReply();
+      if (replyTo && replyTo.id === div.msgData.id) clearReply();
+      div.remove();
+    }
+
+    // Picks up edits and deletions made on the other device.
+    let isSyncing = false;
+    async function syncChanges() {
+      if (isSyncing || !myRoom) return;
+      const bubbles = [...document.querySelectorAll(".msg[data-id]")];
+      const quoted = bubbles.map(d => Number(unpackReply(d.msgData.content).reply?.id)).filter(Boolean);
+      const ids = [...new Set([...bubbles.map(d => Number(d.dataset.id)), ...quoted])];
+      if (!ids.length) return;
+      isSyncing = true;
+      try {
+        const found = new Map();
+        for (let i = 0; i < ids.length; i += 200) {
+          const url = `${SUPABASE_URL}/rest/v1/messages?select=id,content&room=eq.${encodeURIComponent(myRoom)}&id=in.(${ids.slice(i, i + 200).join(",")})`;
+          const res = await fetch(url, { headers });
+          if (!res.ok) return;
+          (await res.json()).forEach(row => found.set(Number(row.id), row.content));
+        }
+        bubbles.forEach(div => {
+          const id = Number(div.dataset.id);
+          if (!found.has(id)) return removeMessage(div);
+          applyContent(div, found.get(id));
+          const reply = unpackReply(div.msgData.content).reply;
+          if (reply && !found.has(Number(reply.id))) div.querySelector(".quote")?.remove();
+        });
+      } catch (err) {
+        console.error("Sync error:", err);
+      } finally {
+        isSyncing = false;
+      }
+    }
+    setInterval(syncChanges, 3000);
 
     function escapeHtml(str) {
       return String(str).replace(/[&<>"']/g, c => ({
