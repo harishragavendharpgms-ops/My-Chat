@@ -362,6 +362,17 @@
     .date-divider{color:var(--gold);border-color:rgba(255,209,102,.4)}
     .ghost-btn:hover{box-shadow:0 0 16px var(--volt)}
   </style>
+  <style>
+    .msg{touch-action:pan-y}
+    #reply-preview{display:none;margin:0 13px 9px;padding:9px 12px;gap:10px;align-items:center;justify-content:space-between;border-radius:15px;background:var(--bg-surface);border:1px solid var(--border-glow);border-left:4px solid var(--volt);font-size:12px}
+    #reply-preview div{min-width:0}
+    #reply-preview b,#reply-preview span,.quote b,.quote span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    #reply-preview b{color:var(--volt)}
+    #reply-preview button{background:none;border:none;color:var(--accent);font-size:16px;padding:6px;cursor:pointer}
+    .quote{display:block;width:100%;min-width:140px;text-align:left;margin-bottom:6px;padding:6px 9px;border:none;border-left:3px solid var(--gold);border-radius:8px;background:rgba(0,0,0,.22);color:inherit;font-size:12px;cursor:pointer}
+    .reply-btn{background:none;border:none;color:inherit;font-size:11px;margin-right:10px;padding:2px 4px;cursor:pointer}
+    .msg.found{outline:2px solid var(--gold);outline-offset:3px}
+  </style>
 </head>
 <body>
   <div class="app">
@@ -416,6 +427,11 @@
     <div id="chat-container">
       <div id="messages"></div>
 
+      <div id="reply-preview">
+        <div><b id="reply-name"></b><span id="reply-text"></span></div>
+        <button type="button" onclick="clearReply()" title="Cancel reply">&#10005;</button>
+      </div>
+
       <div id="file-preview">
         <span id="file-preview-name"></span>
         <button type="button" onclick="clearFile()" title="Remove file">
@@ -468,6 +484,7 @@
     let lastDateLabel = "";
     let pollTimer = null;
     let selectedFile = null;
+    let replyTo = null;
     let isFetching = false;
     let isSending = false;
     const seenIds = new Set();
@@ -630,9 +647,10 @@
         div.innerHTML = `
           ${!isMe ? `<div class="sender-name">${escapeHtml(m.sender)}</div>` : ""}
           ${mediaHtml}
-          ${m.content ? `<div>${escapeHtml(m.content)}</div>` : ""}
+          ${unpackReply(m.content).text ? `<div>${escapeHtml(unpackReply(m.content).text)}</div>` : ""}
           <div class="meta">${time}</div>
         `;
+        decorateReply(div, m);
         box.appendChild(div);
       });
       box.scrollTop = box.scrollHeight;
@@ -685,7 +703,7 @@
           body: JSON.stringify({
             room: myRoom,
             sender: myName,
-            content: content || "",
+            content: packReply(content),
             file_url,
             file_name,
             file_type
@@ -695,6 +713,7 @@
         if (msgRes.ok) {
           input.value = "";
           clearFile();
+          clearReply();
           fetchMessages();
         } else {
           alert("Failed to send message.");
@@ -705,6 +724,75 @@
         isSending = false;
         sendBtn.disabled = false;
       }
+    }
+
+    // === Reply feature ===
+    function packReply(text) {
+      return replyTo ? `[[r:${encodeURIComponent(JSON.stringify(replyTo))}]]${text}` : text;
+    }
+
+    function unpackReply(raw) {
+      const match = /^\[\[r:([^\]]*)\]\]([\s\S]*)$/.exec(raw || "");
+      if (match) {
+        try { return { reply: JSON.parse(decodeURIComponent(match[1])), text: match[2] }; } catch {}
+      }
+      return { reply: null, text: raw || "" };
+    }
+
+    function makeEl(tag, className, text) {
+      const el = document.createElement(tag);
+      el.className = className;
+      el.textContent = text;
+      return el;
+    }
+
+    function setReply(data) {
+      replyTo = data;
+      document.getElementById("reply-name").textContent = data.sender;
+      document.getElementById("reply-text").textContent = data.text;
+      document.getElementById("reply-preview").style.display = "flex";
+      document.getElementById("msg-input").focus();
+    }
+
+    function clearReply() {
+      replyTo = null;
+      document.getElementById("reply-preview").style.display = "none";
+    }
+
+    function decorateReply(div, m) {
+      const { reply, text } = unpackReply(m.content);
+      div.dataset.id = m.id;
+      if (reply) {
+        const quote = makeEl("button", "quote", "");
+        quote.type = "button";
+        quote.append(makeEl("b", "", reply.sender), makeEl("span", "", reply.text));
+        quote.onclick = () => {
+          const target = document.querySelector(`.msg[data-id="${Number(reply.id)}"]`);
+          if (!target) return;
+          target.scrollIntoView({ block: "center" });
+          target.classList.add("found");
+          setTimeout(() => target.classList.remove("found"), 1500);
+        };
+        div.insertBefore(quote, div.querySelector(".sender-name")?.nextSibling || div.firstChild);
+      }
+      const snippet = Array.from(text || m.file_name || "Attachment").slice(0, 80).join("");
+      const start = () => setReply({ id: m.id, sender: m.sender, text: snippet });
+      const button = makeEl("button", "reply-btn", "\u21A9 Reply");
+      button.type = "button";
+      button.onclick = start;
+      div.querySelector(".meta").prepend(button);
+
+      let x = 0, y = 0, dx = 0;
+      div.addEventListener("touchstart", e => { x = e.touches[0].clientX; y = e.touches[0].clientY; dx = 0; }, { passive: true });
+      div.addEventListener("touchmove", e => {
+        const moveX = e.touches[0].clientX - x;
+        if (e.target.closest("video") || Math.abs(e.touches[0].clientY - y) > Math.abs(moveX)) return;
+        dx = Math.max(0, Math.min(moveX, 80));
+        div.style.transform = `translateX(${dx}px)`;
+      }, { passive: true });
+      const end = () => { if (dx > 55) start(); dx = 0; div.style.transform = ""; };
+      div.addEventListener("touchend", end);
+      div.addEventListener("touchcancel", () => { dx = 0; div.style.transform = ""; });
     }
 
     function escapeHtml(str) {
