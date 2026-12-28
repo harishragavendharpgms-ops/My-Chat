@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Getting Closer · Friends</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;color:#fff2f7;background:linear-gradient(rgba(25,3,28,.5),rgba(25,3,28,.8)),url(night.jpg) center/cover fixed #24041a}
+main{max-width:520px;margin:auto;height:100dvh;display:flex;flex-direction:column;gap:10px;padding:14px}
+[hidden]{display:none!important}
+.view{display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
+h1{color:#ff86b6;font-size:24px}
+input,button{font:inherit;padding:11px 14px;border-radius:14px;border:1px solid rgba(255,140,190,.45);background:rgba(80,12,55,.75);color:inherit;min-width:0}
+button{cursor:pointer;background:#d6246e;border:none;font-weight:600}
+.row{display:flex;gap:8px;align-items:center}
+.row input,.row b{flex:1}
+.list,#msgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.card{padding:10px 12px;border-radius:16px;background:rgba(80,12,55,.75)}
+.msg{max-width:80%;padding:9px 13px;border-radius:18px;background:#5a1f46;align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:#d6246e}
+.msg img{display:block;max-width:100%;border-radius:12px}
+</style>
+</head>
+<body>
+<main>
+  <form id="auth" class="view">
+    <h1>Getting Closer</h1>
+    <input id="email" type="email" placeholder="Email" required>
+    <input id="pass" type="password" placeholder="Password (6+ characters)" minlength="6" required>
+    <button value="in">Log in</button>
+    <button value="up">Create account</button>
+  </form>
+  <form id="profile" class="view" hidden>
+    <h1>Your profile</h1>
+    <input id="uname" placeholder="Username (a-z, 0-9, _)" pattern="[a-z0-9_]{3,20}" required>
+    <input id="bio" placeholder="Short bio" maxlength="150">
+    <button>Save</button>
+  </form>
+  <section id="home" class="view" hidden>
+    <div class="row"><b id="myname"></b><button id="edit">Profile</button><button id="logout">Log out</button></div>
+    <form id="search" class="row"><input id="query" placeholder="Find a username" required><button>Search</button></form>
+    <div id="results" class="list" style="flex:none;max-height:35%"></div>
+    <h3>Friends and requests</h3>
+    <div id="friends" class="list"></div>
+  </section>
+  <section id="chat" class="view" hidden>
+    <div class="row"><button id="back">←</button><b id="peer"></b></div>
+    <div id="msgs"></div>
+    <form id="send" class="row">
+      <input id="photo" type="file" accept="image/*" hidden>
+      <button type="button" id="pick">📷</button>
+      <input id="text" placeholder="Message…" autocomplete="off" maxlength="4000">
+      <button>Send</button>
+    </form>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const db = supabase.createClient("https://foeianotvwlvlnoazywg.supabase.co", "sb_publishable_xMKR30QOjBxjX1FdH-Pjhw_5v_TBWMW");
+const $ = id => document.getElementById(id);
+let me = null, myProfile = null, peer = null, lastId = 0, loading = false;
+
+const show = id => ["auth", "profile", "home", "chat"].forEach(v => $(v).hidden = v !== id);
+const el = (tag, cls, text = "") => Object.assign(document.createElement(tag), { className: cls, textContent: text });
+const btn = (label, run) => Object.assign(el("button", "", label), { type: "button", onclick: run });
+function check({ data, error }) {
+  if (error) { alert(error.message); throw error; }
+  return data;
+}
+
+async function start() {
+  const { data } = await db.auth.getSession();
+  me = data.session?.user.id;
+  if (!me) return show("auth");
+  myProfile = check(await db.from("profiles").select().eq("id", me).maybeSingle());
+  if (!myProfile) return show("profile");
+  $("myname").textContent = "@" + myProfile.username;
+  show("home");
+  loadFriends();
+}
+
+$("auth").onsubmit = async e => {
+  e.preventDefault();
+  const login = { email: $("email").value, password: $("pass").value };
+  const up = e.submitter?.value === "up";
+  const data = check(up ? await db.auth.signUp(login) : await db.auth.signInWithPassword(login));
+  if (!data.session) return alert("Check your email to confirm, then log in.");
+  start();
+};
+$("profile").onsubmit = async e => {
+  e.preventDefault();
+  check(await db.from("profiles").upsert({ id: me, username: $("uname").value, bio: $("bio").value }));
+  start();
+};
+$("edit").onclick = () => { $("uname").value = myProfile.username; $("bio").value = myProfile.bio; show("profile"); };
+$("logout").onclick = async () => { await db.auth.signOut(); location.reload(); };
+
+function card(person, ...buttons) {
+  const row = el("div", "row card");
+  const info = el("b", "", "@" + person.username);
+  info.append(el("div", "", person.bio));
+  row.append(info, ...buttons);
+  return row;
+}
+
+$("search").onsubmit = async e => {
+  e.preventDefault();
+  const q = $("query").value.toLowerCase().replace(/[^a-z0-9_]/g, "");
+  const people = check(await db.from("profiles").select().ilike("username", `%${q}%`).neq("id", me).limit(10));
+  $("results").replaceChildren(...people.map(p => card(p, btn("Add friend", async () => {
+    const { error } = await db.from("friendships").insert({ requester: me, addressee: p.id });
+    alert(error ? (error.code === "23505" ? "Already friends or requested." : error.message) : "Request sent.");
+    loadFriends();
+  }))));
+  if (!people.length) $("results").textContent = "No one found.";
+};
+
+async function loadFriends() {
+  const rows = check(await db.from("friendships").select("*, from:profiles!requester(*), to:profiles!addressee(*)"));
+  $("friends").replaceChildren(...rows.map(f => {
+    const mine = f.requester === me, person = mine ? f.to : f.from;
+    const remove = btn("✕", async () => {
+      if (!confirm("Remove @" + person.username + "?")) return;
+      check(await db.from("friendships").delete().eq("id", f.id));
+      loadFriends();
+    });
+    if (f.status === "accepted") return card(person, btn("Chat", () => openChat(person)), remove);
+    if (mine) return card(person, el("span", "", "Requested"), remove);
+    return card(person, btn("Accept", async () => {
+      check(await db.from("friendships").update({ status: "accepted" }).eq("id", f.id));
+      loadFriends();
+    }), remove);
+  }));
+}
+
+function openChat(person) {
+  peer = person; lastId = 0;
+  $("peer").textContent = "@" + person.username;
+  $("msgs").replaceChildren();
+  show("chat");
+  loadMessages();
+}
+$("back").onclick = () => { peer = null; show("home"); loadFriends(); };
+
+async function loadMessages() {
+  if (!peer || loading) return;
+  loading = true;
+  const current = peer;
+  try {
+    const { data } = await db.from("direct_messages").select()
+      .or(`and(sender.eq.${me},receiver.eq.${current.id}),and(sender.eq.${current.id},receiver.eq.${me})`)
+      .gt("id", lastId).order("id", { ascending: false }).limit(100);
+    for (const m of (data || []).reverse()) {
+      const bubble = el("div", m.sender === me ? "msg me" : "msg", m.body);
+      if (m.image_path) {
+        const signed = await db.storage.from("dm").createSignedUrl(m.image_path, 3600);
+        if (signed.data) bubble.prepend(Object.assign(el("img", ""), { src: signed.data.signedUrl }));
+      }
+      if (peer !== current) break;
+      $("msgs").append(bubble);
+      lastId = m.id;
+      $("msgs").scrollTop = $("msgs").scrollHeight;
+    }
+  } finally { loading = false; }
+}
+
+$("pick").onclick = () => $("photo").click();
+$("photo").onchange = () => $("pick").textContent = $("photo").files[0] ? "✅" : "📷";
+$("send").onsubmit = async e => {
+  e.preventDefault();
+  const to = peer.id, body = $("text").value.trim(), file = $("photo").files[0];
+  if (!body && !file) return;
+  $("text").value = ""; $("photo").value = ""; $("pick").textContent = "📷";
+  let image_path = null;
+  if (file) {
+    image_path = `${me}/${to}/${crypto.randomUUID()}`;
+    check(await db.storage.from("dm").upload(image_path, file));
+  }
+  check(await db.from("direct_messages").insert({ sender: me, receiver: to, body, image_path }));
+  loadMessages();
+};
+
+setInterval(loadMessages, 3000);
+setInterval(() => { if (!$("home").hidden) loadFriends(); }, 10000);
+start();
+</script>
+</body>
+</html>
